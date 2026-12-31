@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TradeRiskRAG · 海外经营研究台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#142e40;font:15px/1.7 "Microsoft YaHei",sans-serif}header{background:#102e41;color:white;padding:16px 5%;display:flex;align-items:center;gap:14px}b.logo{letter-spacing:.5px;font:700 22px Georgia}header span{font-size:13px;color:#b8d5db}header small{margin-left:auto;color:#80ebc7}main{max-width:1260px;margin:32px auto;padding:0 22px;display:grid;grid-template-columns:235px 1fr;gap:25px}aside,article,.card{background:white;border:1px solid #dfe7ea;border-radius:14px;padding:20px;min-width:0}aside{align-self:start}h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}p{margin:7px 0}section{min-width:0}button,input,select{font:inherit}button,select{cursor:pointer;border:none;background:#e6f4f1;color:#07695e;padding:7px 12px;border-radius:7px}button:hover{background:#c9ebe5}label{display:flex;align-items:center;gap:7px;padding:6px 0}input{accent-color:#078878}small,.muted{color:#607787;font-size:13px}label small{margin-left:auto}form{display:flex;border:1px solid #96b7bc;padding:6px;border-radius:10px;margin:16px 0;gap:6px}form input{width:100%;border:none;padding:6px;min-width:0}form button{white-space:nowrap;background:#007e70;color:white}form button:hover{background:#04564e}select{max-width:100%;font-size:14px}article{margin-top:13px}a,summary{color:#007568;cursor:pointer;text-decoration:none}a:hover{text-decoration:underline}details{border-top:1px solid #ebeff1;padding-top:10px;margin-top:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8f9;padding:12px;border-radius:6px;font:14px/1.7 inherit}#state{margin:16px 0 5px}#all{float:right;font-size:12px}article p{overflow-wrap:anywhere}#ref{margin-top:18px}strong{color:#007568}#list{margin-top:12px}summary{font-size:14px}.cite{font-size:13px;margin-left:8px;display:inline-block}article h2 a{float:right;font-size:13px;font-weight:400} @media(max-width:750px){main{display:flex;flex-direction:column;margin:15px auto;padding:0 10px;gap:12px}aside{width:100%;padding:12px}#list{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}label small,header span{display:none}label{padding:1px;font-size:14px}h1{font-size:20px}.card,article{padding:14px}form{flex-wrap:wrap}form button{width:100%}}
+</style>
+<header><b class="logo">TradeRiskRAG</b><span>中国上市公司海外经营与贸易风险智能问答系统</span><small id="status">2025 年报</small></header>
+<main><aside><button id="all">重置</button><h2>公司范围</h2><small>不勾选时检索全部公司</small><div id="list"></div><details id="ref"><summary>来源与方法</summary><p class="muted">巨潮资讯披露全文 · 中文双字 BM25 与随机投影、主题向量混合排序。回答摘自文档，引用使用 PDF 页序。跨页表头与合并单元格请核对原件。</p><div id="links"></div></details></aside>
+<section><div class="card"><h1>海外经营与贸易风险</h1><div id="stats" class="muted"></div><form><input id="q" maxlength="300" required aria-label="问题" placeholder="输入公司、指标或风险主题"><button>检索并回答 ↗</button></form>
+<select id="presets" aria-label="示例问题"></select></div><div id="state" role="status"></div><div id="out"></div></section></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let meta,serial=0;
+const offline=window.ARCHIVE;
+const clearScope=()=>document.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);
+$('#all').onclick=clearScope;
+function show(rows){
+$('#state').innerHTML='<strong>原文摘答</strong>　·　'+rows.length+' 家公司　·　页码按 PDF 文件计，金额请核对原表单位';
+$('#out').innerHTML=rows.map(r=>{
+let m=meta.companies.find(x=>x.name===r.name);
+let link=h=>'<a class="cite" target="_blank" rel="noopener" href="'+(offline?m.url:'/reports/'+m.code+'.pdf')+'#page='+h.page+'">第 '+h.page+' 页 ↗</a>';
+return '<article><h2>'+esc(r.name)+' <small>'+m.code+'</small><a target="_blank" rel="noopener" href="'+m.url+'">官方全文 ↗</a></h2>'+r.answers.map(([s,j])=>'<p>'+esc(s)+(j?link(r.hits[j-1]):'')+'</p>').join('')+'<details '+(location.hash.includes("open")?'open':'')+'><summary>查看召回片段（'+r.hits.length+'）</summary>'+r.hits.map(h=>'<p><b>'+h.id+'</b> · 2025 年报 · '+esc(h.section)+link(h)+'<br><small>BM25 '+h.bm+'　向量 '+h.cos+'　综合 '+h.score+'</small></p><pre>'+esc(h.text)+'</pre>').join('')+'</details></article>'}).join('')
+}
+async function ask(){
+let id=++serial,q=$('#q').value,scope=Array.from(document.querySelectorAll('input:checked'),x=>x.value);
+$('#state').textContent='正在检索年报…';$('#out').innerHTML='';
+try{let rows=offline?offline.run.find(x=>x.q===q).rows:await (await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,scope})})).json();
+if(id!==serial)return;if(rows.error)throw Error(rows.error);show(rows)}catch(e){$('#state').textContent=e.message}}
+$('form').onsubmit=e=>{e.preventDefault();ask()};
+$('#presets').onchange=e=>{if(e.target.value!==''){clearScope();$('#q').value=meta.questions[e.target.value];ask()}};
+(async()=>{meta=offline?offline.meta:await (await fetch('/meta')).json();
+$('#stats').textContent=meta.companies.length+' 家公司　 /　'+meta.companies.reduce((a,b)=>a+b.pages,0).toLocaleString()+' 页　 /　'+meta.count.toLocaleString()+' 个片段　 /　'+(offline?'实测回放 · 新问题请启动本地程序':'本地混合检索');
+$('#list').innerHTML=meta.companies.map(x=>'<label><input type="checkbox" value="'+x.name+'">'+x.name+'<small>'+x.code+'</small></label>').join('');
+$('#links').innerHTML=meta.companies.map(x=>'<a href="'+x.url+'" target="_blank" rel="noopener">'+x.name+' · '+x.pages+' 页</a><br>').join('');
+$('#presets').innerHTML='<option value="">选取一道测试题</option>'+meta.questions.map((q,i)=>'<option value="'+i+'">Q'+(i+1)+' · '+q+'</option>').join('');
+if(offline){$('#list').remove();$('#all').remove();$('aside h2').textContent='测试回放';$('aside small').textContent='使用下拉框切换实际结果';$('#q').readOnly=true;$('form button').textContent='回放'}
+let i=Number(new URLSearchParams(location.search).get('q')||1)-1;
+$('#q').value=meta.questions[i];ask()})()
+</script></html>
+
